@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage'
 import MyStuffPage from './pages/MyStuffPage'
 import { routes } from './routes'
 import './styles/theme.css'
+import './styles/app.css'
 
 function App() {
   return (

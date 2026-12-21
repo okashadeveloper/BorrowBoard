@@ -1,6 +1,10 @@
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { routes } from '../../routes'
 import { useBorrowBoard } from '../../store/useBorrowBoard'
+import { useTheme } from '../../theme/useTheme'
+import { FeedbackProvider, useFeedback } from './feedback'
+import { AddUserForm } from './AddUserForm'
 
 const links = [
   { path: routes.browse, label: 'Browse' },
@@ -8,27 +12,48 @@ const links = [
   { path: routes.dashboard, label: 'Dashboard' },
 ]
 
-export default function AppLayout() {
-  const { state } = useBorrowBoard()
-  const user = state.users.find(entry => entry.id === state.currentUserId)
+function Navigation() {
+  const { state, switchUser } = useBorrowBoard()
+  const { mode, toggleMode } = useTheme()
+  const announce = useFeedback()
+  const [addingUser, setAddingUser] = useState(false)
+
   return (
-    <>
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-5 py-4">
-          <span className="font-heading text-lg font-bold">BorrowBoard</span>
-          <nav aria-label="Main navigation" className="flex gap-4">
-            {links.map(({ path, label }) => (
-              <NavLink key={path} to={path} end className={({ isActive }) => isActive ? 'font-semibold text-primary' : 'text-muted'}>
-                {label}
-              </NavLink>
-            ))}
-          </nav>
-          {user && <span aria-label="Current user" className="text-sm font-medium text-muted">{user.name}</span>}
+    <header className="app-header">
+      <div className="header-content">
+        <NavLink to={routes.browse} className="brand"><span aria-hidden="true" className="brand-mark">✓</span>BorrowBoard</NavLink>
+        <nav aria-label="Main navigation" className="nav-links">
+          {links.map(({ path, label }) => (
+            <NavLink key={path} to={path} end className="nav-link">{label}</NavLink>
+          ))}
+        </nav>
+        <div className="header-controls">
+          <label className="user-picker">
+            <span>Switch user</span>
+            <select value={state.currentUserId} onChange={event => {
+              announce(switchUser(event.target.value), 'Active user switched.')
+            }}>
+              {state.users.map(user => <option key={user.id} value={user.id}>{user.name}{user.campusTag ? ` · ${user.campusTag}` : ''}</option>)}
+            </select>
+          </label>
+          <button type="button" className="button button-secondary" onClick={() => setAddingUser(true)}>Add user</button>
+          <button type="button" className="button button-secondary theme-button" aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onClick={toggleMode}>
+            <span aria-hidden="true">{mode === 'dark' ? '☀' : '☾'}</span>
+          </button>
         </div>
-      </header>
-      <main className="mx-auto max-w-5xl px-5 py-10">
+      </div>
+      {addingUser && <AddUserForm onClose={() => setAddingUser(false)} />}
+    </header>
+  )
+}
+
+export default function AppLayout() {
+  return (
+    <FeedbackProvider>
+      <Navigation />
+      <main className="app-main">
         <Outlet />
       </main>
-    </>
+    </FeedbackProvider>
   )
 }

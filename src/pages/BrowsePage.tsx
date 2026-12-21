@@ -12,7 +12,7 @@ type Dialog = { kind: 'list' } | { kind: 'edit' | 'request' | 'delete'; itemId: 
 
 export default function BrowsePage() {
   const store = useBorrowBoard()
-  const { state, getActiveLoanForItem, getItemStatus, deleteItem } = store
+  const { state, getActiveLoanForItem, getItemStatus, deleteItem, joinWaitlist, leaveWaitlist } = store
   const announce = useFeedback()
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('')
@@ -74,6 +74,7 @@ export default function BrowsePage() {
         <div className="item-grid">
           {visibleItems.map(item => {
             const loan = getActiveLoanForItem(item.id)
+            const queue = state.waitlist.filter(entry => entry.itemId === item.id)
             return <ItemCard
               key={item.id}
               item={item}
@@ -83,12 +84,16 @@ export default function BrowsePage() {
               loan={loan}
               isOwner={item.ownerId === state.currentUserId}
               isPending={state.requests.some(request => request.itemId === item.id && request.borrowerId === state.currentUserId && request.status === 'pending')}
+              waitlistPosition={queue.findIndex(entry => entry.userId === state.currentUserId) + 1}
+              canJoinWaitlist={!!loan && loan.borrowerId !== state.currentUserId}
               onEdit={() => setDialog({ kind: 'edit', itemId: item.id })}
               onDelete={() => {
                 setDeleteError('')
                 setDialog({ kind: 'delete', itemId: item.id })
               }}
               onRequest={() => setDialog({ kind: 'request', itemId: item.id })}
+              onJoinWaitlist={() => announce(joinWaitlist(item.id, state.currentUserId), 'You joined the waitlist.')}
+              onLeaveWaitlist={() => announce(leaveWaitlist(item.id, state.currentUserId), 'You left the waitlist.')}
             />
           })}
         </div>

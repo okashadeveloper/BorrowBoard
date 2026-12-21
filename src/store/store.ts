@@ -29,7 +29,10 @@ export function createBorrowBoardStore({
   function commit(next: AppState): StoreResult {
     try {
       storage?.setItem(storageKey, JSON.stringify(next))
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+        return failure('Browser storage is full. Try saving without the photo.')
+      }
       return failure('Could not save this change. Browser storage may be full or unavailable.')
     }
     state = next
@@ -56,6 +59,7 @@ export function createBorrowBoardStore({
     return commit({
       ...state,
       loans: [...state.loans, loan],
+      waitlist: state.waitlist.filter(entry => entry.itemId !== itemId || entry.userId !== borrowerId),
       requests: state.requests.map(request => {
         if (request.itemId !== itemId || request.status !== 'pending') return request
         return { ...request, status: request.id === requestId ? 'approved' : 'declined' }
@@ -143,7 +147,11 @@ export function createBorrowBoardStore({
       if (!request || request.status !== 'pending') return failure('This request is no longer pending.')
       const item = state.items.find(entry => entry.id === request.itemId)
       if (!item || item.ownerId !== state.currentUserId) return failure('Only the owner can decline this request.')
-      return commit({ ...state, requests: state.requests.map(entry => entry.id === requestId ? { ...entry, status: 'declined' } : entry) })
+      return commit({
+        ...state,
+        requests: state.requests.map(entry => entry.id === requestId ? { ...entry, status: 'declined' } : entry),
+        waitlist: state.waitlist.filter(entry => entry.itemId !== item.id || entry.userId !== request.borrowerId),
+      })
     },
     markReturned(loanId) {
       const loan = state.loans.find(entry => entry.id === loanId)
@@ -156,11 +164,27 @@ export function createBorrowBoardStore({
       if (!item || item.ownerId !== state.currentUserId) return failure('Only the owner can lend this item.')
       return createLoan(itemId, item.ownerId, borrowerId, dueDate)
     },
-    joinWaitlist() {
-      return failure('Waitlist is planned for the extras phase.')
+    joinWaitlist(itemId, userId) {
+      const item = state.items.find(entry => entry.id === itemId)
+      const loan = activeLoan(itemId)
+      if (!item || !loan) return failure('You can join the waitlist while this item is lent out.')
+      if (userId !== state.currentUserId || item.ownerId === userId || loan.borrowerId === userId) {
+        return failure('Only another borrower can join this waitlist.')
+      }
+      if (state.waitlist.some(entry => entry.itemId === itemId && entry.userId === userId)) {
+        return failure('You are already on this waitlist.')
+      }
+      return commit({
+        ...state,
+        waitlist: [...state.waitlist, { id: makeId(), itemId, userId, createdAt: timestamp() }],
+      })
     },
-    leaveWaitlist() {
-      return failure('Waitlist is planned for the extras phase.')
+    leaveWaitlist(itemId, userId) {
+      if (userId !== state.currentUserId) return failure('You can only remove your own place in the waitlist.')
+      return commit({
+        ...state,
+        waitlist: state.waitlist.filter(entry => entry.itemId !== itemId || entry.userId !== userId),
+      })
     },
     resetDemoData: () => commit(createSeed(now())),
     getTodayLocalYYYYMMDD: today,

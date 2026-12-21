@@ -1,7 +1,10 @@
 import { StatusBadge } from '../shared/StatusBadge'
 import type { ComputedItemStatus, Item, Loan } from '../../types/borrowboard'
 
-export function ItemCard({ item, status, owner, borrower, loan, isOwner, isPending, onEdit, onDelete, onRequest }: {
+export function ItemCard({
+  item, status, owner, borrower, loan, isOwner, isPending, waitlistPosition, canJoinWaitlist,
+  onEdit, onDelete, onRequest, onJoinWaitlist, onLeaveWaitlist,
+}: {
   item: Item
   status: ComputedItemStatus
   owner: string
@@ -9,9 +12,13 @@ export function ItemCard({ item, status, owner, borrower, loan, isOwner, isPendi
   loan?: Loan
   isOwner: boolean
   isPending: boolean
+  waitlistPosition: number
+  canJoinWaitlist: boolean
   onEdit: () => void
   onDelete: () => void
   onRequest: () => void
+  onJoinWaitlist: () => void
+  onLeaveWaitlist: () => void
 }) {
   return (
     <article className={status === 'overdue' ? 'item-card item-card-overdue' : 'item-card'} aria-label={item.name}>
@@ -30,6 +37,11 @@ export function ItemCard({ item, status, owner, borrower, loan, isOwner, isPendi
             <div><dt>Due date</dt><dd><time dateTime={loan.dueDate}>{loan.dueDate}</time></dd></div>
           </dl>
         )}
+        {waitlistPosition > 0 && (
+          <p className={!loan && waitlistPosition === 1 && !isPending ? 'waitlist-notice waitlist-ready' : 'waitlist-notice'}>
+            {!loan && waitlistPosition === 1 && !isPending ? 'Your turn to request' : `Waitlist position ${waitlistPosition}`}
+          </p>
+        )}
         <div className="item-actions">
           {isOwner ? (
             <>
@@ -37,9 +49,13 @@ export function ItemCard({ item, status, owner, borrower, loan, isOwner, isPendi
               <button type="button" className="button button-secondary" onClick={onDelete}>Delete</button>
             </>
           ) : (
-            <button type="button" className="button button-secondary" onClick={onRequest} disabled={!!loan || isPending}>
-              {loan ? 'Unavailable' : isPending ? 'Request pending' : 'Request item'}
-            </button>
+            <>
+              <button type="button" className="button button-secondary" onClick={onRequest} disabled={!!loan || isPending}>
+                {loan ? 'Unavailable' : isPending ? 'Request pending' : 'Request item'}
+              </button>
+              {waitlistPosition > 0 && <button type="button" className="button button-secondary" onClick={onLeaveWaitlist}>Leave waitlist</button>}
+              {waitlistPosition === 0 && canJoinWaitlist && <button type="button" className="button button-secondary" onClick={onJoinWaitlist}>Join waitlist</button>}
+            </>
           )}
         </div>
       </div>
